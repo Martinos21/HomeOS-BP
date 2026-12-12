@@ -1,0 +1,491 @@
+\makeatletter
+\def\input@path{{sablona/}}
+\makeatother
+\documentclass[FM,BP,localfonts]{tulthesis}
+
+\usepackage{polyglossia}
+\setdefaultlanguage{czech}
+\setotherlanguage{english}
+
+\usepackage{csquotes}
+\usepackage[backend=biber,style=iso-numeric,sorting=none]{biblatex}
+\addbibresource{literatura.bib}
+
+\usepackage{booktabs}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\usepackage{parskip}
+\clubpenalty=10000
+\widowpenalty=10000
+\sloppy
+\setcounter{biburlnumpenalty}{100}
+\setcounter{biburlucpenalty}{100}
+\setcounter{biburllcpenalty}{100}
+
+\TULtitle{Webová aplikace pro správu chytrého domu}{Web Application for Smart Home Management}
+\TULauthor{Martin Těhník}
+\TULprogramme{N2612}{Elektrotechnika a informatika}{}
+\TULbranch{1802T007}{Informační technologie}{}
+\TULsupervisor{\begin{tabular}[t]{@{}l@{}}Ing. Petr Bílek, Ph.D.\\MTI\end{tabular}}
+\TULyear{2027}
+
+\begin{document}
+
+\ThesisStart{male}
+
+\begin{abstractCZ}
+Cílem této práce bylo vytvořit webovou aplikaci pro správu chytrého domu, provozovanou na jednodeskovém počítači s Linuxem. Aplikace umožňuje sběr a ukládání dat ze simulovaných senzorů, jejich vyhodnocení a vizualizaci. Součástí řešení je také ovládání výstupů. Na základě demoverze vytvořené v rámci semestrálního projektu bylo nejprve otestováno několik technologií a frameworků. Backend byl postaven na jazyce Python a frameworku Flask, frontend byl vytvořen pomocí frameworku React Native. Výsledná aplikace byla otestována na zvoleném hardwaru a byly zhodnoceny její dosažené parametry.
+\end{abstractCZ}
+
+\begin{keywordsCZ}
+chytrá domácnost, IoT, Raspberry Pi, Zigbee, ESP32, Flask, SQLite, React Native
+\end{keywordsCZ}
+
+\vspace{2cm}
+
+\begin{abstractEN}
+The aim of this thesis was to develop a web application for smart home management running on a single-board computer with Linux. The application allows the collection and storage of data from simulated sensors, as well as their evaluation and visualization. The solution also includes the control of outputs. Based on a demo version created as part of a semestral project, several technologies and frameworks were tested first. The backend was built using the Python language and the Flask framework, and the frontend was developed with the React Native framework. The resulting application was tested on the selected hardware and its achieved parameters were evaluated.
+\end{abstractEN}
+
+\begin{keywordsEN}
+smart home, IoT, Raspberry Pi, Zigbee, ESP32, Flask, SQLite, React Native
+\end{keywordsEN}
+
+\begin{acknowledgement}
+Rád bych poděkoval vedoucímu práce Ing.~Petru Bílkovi, Ph.D., za odborné vedení,
+cenné rady a čas, který mi věnoval při konzultacích. Poděkování patří také mé
+rodině a blízkým za podporu během celého studia.
+\end{acknowledgement}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+\begin{abbrList}
+API    & Application Programming Interface \\
+ARM    & Advanced RISC Machine \\
+CORS   & Cross-Origin Resource Sharing \\
+CPU    & Central Processing Unit \\
+GPIO   & General Purpose Input/Output \\
+HTTP   & Hypertext Transfer Protocol \\
+I\textsuperscript{2}C & Inter-Integrated Circuit \\
+IoT    & Internet of Things \\
+JSON   & JavaScript Object Notation \\
+MQTT   & Message Queuing Telemetry Transport \\
+NAT    & Network Address Translation \\
+OLED   & Organic Light-Emitting Diode \\
+OS     & Operating System \\
+REST   & Representational State Transfer \\
+SBC    & Single Board Computer \\
+SoC    & System on Chip \\
+SQL    & Structured Query Language \\
+URL    & Uniform Resource Locator \\
+VPN    & Virtual Private Network \\
+WSGI   & Web Server Gateway Interface \\
+ZCL    & Zigbee Cluster Library \\
+\end{abbrList}
+
+\chapter*{Úvod}
+\addcontentsline{toc}{chapter}{Úvod}
+
+Chytrá domácnost (\foreignlanguage{english}{smart home}) patří v~posledních
+letech k~rychle se rozvíjejícím oblastem informačních technologií. Důvodem je
+především široká škála možností, které nabízí: od automatického řízení
+osvětlení a vytápění přes sledování spotřeby energie až po vzdálený dohled nad
+domem. Lidé dnes hledají způsoby, jak ušetřit čas i~peníze, a chytrá domácnost
+jim v~tom může výrazně pomoci.
+
+Významnou roli hraje hospodaření s~energií. Systém, který sleduje výrobu
+fotovoltaické elektrárny a spotřebu domácnosti, dokáže lépe rozvrhnout využití
+elektřiny ze solárních panelů i~z~distribuční sítě, a tím snížit náklady
+a efektivněji využít dostupné zdroje. Chytré řízení domu zároveň zvyšuje
+pohodlí uživatele: jednotlivé prvky stačí nastavit při prvotní instalaci a dále
+pracují samy podle předem zvolených pravidel. S~klesající cenou zařízení
+a rostoucí uživatelskou přívětivostí se proto chytrá domácnost dostává
+i~k~běžným uživatelům, nejen k~technickým nadšencům.
+
+Cílem této práce je vytvořit systém chytré domácnosti postavený na
+jednodeskovém počítači s~operačním systémem Linux. Systém prostřednictvím
+webové aplikace umožňuje sbírat, ukládat a vyhodnocovat data ze senzorů,
+přehledně je vizualizovat a zároveň ovládat připojená zařízení a nastavovat
+jejich parametry. Důraz je kladen na lokální zpracování dat, aby systém
+zůstal funkční i~bez připojení k~internetu.
+
+% =====================================================================
+%                          TEORETICKÁ ČÁST
+% =====================================================================
+\chapter{Teoretická část}\label{kap:teorie}
+
+\section{Chytrá domácnost}\label{kap:chytra-domacnost}
+
+\subsection{Pojem chytrá domácnost a internet věcí}
+
+Pod pojmem chytrá domácnost se skrývá  moderní koncept propojení technologií a domácího prostředí s cílem zvýšit 
+komfort, bezpečnost a energetickou efektivitu. Jedná se o domov, ve kterém jsou běžné technické prvky doplněny o~senzory, akční členy
+a řídicí logiku, takže je lze sledovat a ovládat na dálku nebo je nechat pracovat
+automaticky podle předem nastavených pravidel. Typickými prvky jsou čidla
+teploty, vlhkosti či pohybu, chytré zásuvky a relé, osvětlení, termostaty,
+zámky nebo kamery.
+\cite{goodwin2010,kranz2016}.
+
+Technologickým základem chytré domácnosti je internet věcí (IoT). Ten popisuje situaci, kdy fyzické předměty obsahují elektroniku
+schopnou měřit okolí, zpracovávat data a komunikovat po síti s~dalšími zařízeními
+či službami. 
+V~domácím prostředí se zařízení obvykle propojují kombinací několika
+technologií: výkonnější prvky využívají Wi-Fi nebo Ethernet, zatímco
+bateriová čidla sahají po úsporných bezdrátových protokolech, jako je Zigbee
+(viz oddíl~\ref{sec:zigbee}).
+
+Architekturu domácího systému lze zjednodušeně rozdělit do tří vrstev:
+\begin{itemize}
+  \item \textbf{koncová zařízení} – senzory a akční členy, často postavené na
+        mikrokontrolérech,
+  \item \textbf{centrální jednotka} (brána, \foreignlanguage{english}{hub}) –
+        přijímá data, ukládá je, vyhodnocuje pravidla a zprostředkovává
+        komunikaci mezi různými protokoly,
+  \item \textbf{uživatelské rozhraní} – webová nebo mobilní aplikace, případně
+        hlasový asistent či lokální displej.
+\end{itemize}
+
+\subsection{Existující platformy a ekosystémy}
+
+Trh s~chytrými domácnostmi nabízí řadu hotových řešení, která se liší
+především tím, kde probíhá zpracování dat, jak otevřená jsou pro zařízení
+třetích stran a kolik stojí.
+
+\begin{description}
+  \item[Apple Home (HomeKit), Google Home a Amazon Alexa] jsou spotřebitelské
+        ekosystémy velkých technologických firem. Vynikají snadným nastavením
+        a integrací s~telefonem a hlasovým asistentem. Část funkcí je ale
+        vázána na cloudové služby výrobce a uživatel tak má omezenou kontrolu
+        nad tím, kde jsou jeho data uložena
+        \cite{applehome,googlehome,alexa}.
+  \item[KNX] je otevřený standard pro automatizaci budov, normalizovaný jako
+        ISO/IEC~14543-3. Používá se hlavně v~profesionálních instalacích,
+        typicky s~vlastní kabelovou sběrnicí. Je spolehlivý a dobře
+        škálovatelný, pořizovací náklady a nutnost odborné instalace jej však
+        pro menší domácí projekty znevýhodňují \cite{knx}.
+  \item[Home Assistant] je open-source platforma napsaná v~Pythonu, která běží
+        lokálně, například právě na Raspberry Pi. Podporuje velké množství
+        integrací a funguje i bez připojení k~internetu. Pro Zigbee zařízení
+        nabízí integraci ZHA, postavenou na knihovně zigpy
+        \cite{homeassistant,ha-zha}, kterou využívá i~náš systém.
+\end{description}
+
+Systém HomeOS, kterým se zabývá tato práce, vychází z~podobné myšlenky jako
+Home Assistant: veškerá data se zpracovávají a ukládají lokálně na zařízení
+v~domácnosti a systém zůstává funkční i~při výpadku internetu. Na rozdíl od
+obecné platformy je však navržen úzce pro konkrétní potřeby – sběr dat ze
+Zigbee senzorů a z~fotovoltaické elektrárny a jejich přehledné zobrazení.
+
+\subsection{Současné trendy}
+
+Vývoj chytrých domácností v~posledních letech určuje několik směrů:
+
+\begin{itemize}
+  \item \textbf{Sjednocení komunikace standardem Matter.} Aliance
+        Connectivity Standards Alliance (dříve Zigbee Alliance) vydala
+        standard Matter, jehož cílem je, aby zařízení různých výrobců
+        spolupracovala napříč ekosystémy Apple, Google, Amazon či Samsung.
+        Matter staví na protokolu IP a využívá Wi-Fi, Ethernet a síť Thread.
+        Specifikace se průběžně rozšiřuje.
+        \cite{matter,matter16}.
+  \item \textbf{Řízení energie.} Stále častěji se do chytré domácnosti
+        zapojuje fotovoltaická elektrárna, domácí baterie a měření spotřeby.
+        Systém pak může sledovat výrobu, stav nabití baterie a přetoky do sítě
+        a přizpůsobit tomu chod spotřebičů. 
+  \item \textbf{Lokální zpracování a ochrana soukromí.} Roste zájem o~řešení,
+        která nezávisí na cloudu a data neopouštějí domácnost
+        \cite{homeassistant}.
+  \item \textbf{Prediktivní automatizace.} Díky senzorům přítomnosti
+        a strojovému učení se systémy posouvají od ručního ovládání
+        k~tomu, že samy odhadují potřeby obyvatel, například upraví vytápění
+        podle předpovědi počasí nebo ceny elektřiny.
+\end{itemize}
+
+\subsection{Fotovoltaický systém v chytré domácnosti}\label{sec:fve}
+
+Fotovoltaická elektrárna (FVE) přeměňuje sluneční záření na elektrickou
+energii. Domácí instalace se obvykle skládá z~panelů, hybridního střídače
+a často také z~akumulátoru. Střídač řídí toky energie mezi panely, baterií,
+spotřebiči v~domě a distribuční sítí. 
+
+Moderní střídače a systémy pro správu energie zpřístupňují tyto hodnoty přes
+webové API výrobce. Centrální jednotka chytré domácnosti je pak může
+pravidelně stahovat, ukládat do vlastní databáze a zobrazovat spolu s~daty
+z~ostatních senzorů.
+
+Bohužel se v praxi naráží na nekonzistenci jednotlivých API a dostupných dat, jelikož někteří výrobci zpřístupňují data až na vyžádání a nebo nejsou schopni dodat historii v surových datech. To značně stěžuje vývoj podobných nástrojů pro sběr dat z fotovoltaiky. 
+
+\section{Hardwarové prostředky}\label{kap:hardware}
+
+\subsection{Jednodeskové počítače a mikrokontroléry}
+
+Pro stavbu domácího systému se nabízejí dvě skupiny zařízení. Jednodeskové
+počítače mají procesor s~architekturou ARM,
+operační paměť v~řádu gigabajtů a běží na nich plnohodnotný operační systém,
+nejčastěji některá distribuce Linuxu. Hodí se proto do role centrální
+jednotky, na které běží databáze, webový server a řídicí logika.
+Mikrokontroléry naproti tomu nemají klasický operační systém, vystačí si
+s~kilobajty až jednotkami megabajtů paměti a jejich předností je nízká cena
+a minimální spotřeba. Uplatní se jako koncové uzly, které měří veličiny nebo
+spínají spotřebiče.
+
+Mezi platformy, které připadají v~úvahu, patří:
+
+\begin{itemize}
+  \item \textbf{Raspberry Pi} – nejrozšířenější SBC s~velkou komunitou,
+        oficiálním operačním systémem a širokou nabídkou příslušenství
+        \cite{rpidocs}.
+  \item \textbf{Orange Pi} – koncepčně podobná alternativa, u~některých modelů
+        s~vyšším výkonem nebo nižší cenou, ale s~menší komunitou a slabší
+        podporou ovladačů \cite{orangepi}.
+  \item \textbf{Radxa (řada ROCK)} – výkonné desky s~procesory Rockchip,
+        u~některých modelů s~vestavěnou pamětí eMMC nebo slotem M.2 pro SSD;
+        nevýhodou je menší rozšíření a vyšší cena lépe vybavených variant
+        \cite{radxadocs}.
+  \item \textbf{Arduino} – mikrokontrolérová platforma bez operačního systému,
+        vhodná pro jednoduché ovládání periferií, nikoli jako server
+        \cite{arduino}.
+  \item \textbf{ESP32} – mikrokontroléry s~integrovanou bezdrátovou
+        komunikací, vhodné pro senzorové uzly (viz
+        oddíl~\ref{sec:esp32}) \cite{esp32ds}.
+\end{itemize}
+
+\subsection{Raspberry Pi}\label{sec:rpi}
+
+Raspberry Pi je řada jednodeskových počítačů vyvíjená britskou nadací
+Raspberry Pi Foundation. Deska je postavena na systému na čipu (SoC) od firmy Broadcom
+s~procesorovými jádry ARM.
+
+Pro chytrou domácnost je důležité zejména:
+
+\begin{itemize}
+  \item běh plnohodnotného Linuxu (Raspberry Pi OS, případně jiné
+        distribuce), díky čemuž lze použít standardní nástroje jako Python,
+        SQLite nebo systemd,
+  \item nízká spotřeba umožňující nepřetržitý provoz,
+  \item 40pinový konektor GPIO, který zpřístupňuje obecné vstupy a výstupy
+        i~sběrnice I\textsuperscript{2}C, SPI a UART, takže lze přímo připojit
+        displej, tlačítko či relé,
+  \item porty USB, přes které lze připojit například Zigbee koordinátor
+        \cite{rpidocs}.
+\end{itemize}
+
+V~systému HomeOS plní Raspberry Pi roli centrální jednotky: řídí Zigbee
+síť, ukládá měření do databáze, poskytuje REST API pro uživatelskou
+aplikaci a zobrazuje stav na malém OLED displeji.
+
+\subsection{Mikrokontroléry ESP32}\label{sec:esp32}
+
+Rodinu čipů ESP32 vyrábí čínská společnost Espressif Systems. Jde
+o~vysoce integrované systémy na čipu, které v~jednom pouzdře spojují
+procesor, paměť, bezdrátové rozhraní a řadu periferií. Díky nízké ceně
+a dobré podpoře ve vývojových prostředích (ESP-IDF, Arduino) se staly jednou
+z~nejoblíbenějších platforem pro IoT \cite{esp32ds}.
+
+Pro tuto práci byl použit model ESP32-C5, který
+s~procesorem RISC-V kombinuje Wi-Fi~6, Bluetooth LE a rádio podle
+standardu IEEE~802.15.4, na kterém běží protokoly Zigbee a Thread. 
+
+Výhody ESP32 pro senzorové uzly lze shrnout takto:
+
+V~systému HomeOS slouží ESP32 jako koncová Zigbee zařízení, která
+pravidelně měří teplotu, vlhkost, pohyb, koncentraci plynů a detekci otevřeno/zavřeno čidlem připojeným přes
+I\textsuperscript{2}C a hodnoty odesílají koordinátoru na Raspberry Pi.
+
+\section{Komunikační technologie}\label{kap:komunikace}
+
+\subsection{Zigbee}\label{sec:zigbee}
+
+Zigbee je bezdrátový komunikační protokol určený pro zařízení s~nízkou
+spotřebou a malým objemem přenášených dat. Fyzickou a linkovou vrstvu přebírá ze standardu
+IEEE~802.15.4 \cite{ieee802154}; nejčastěji se používá pásmo 2,4~GHz
+s~16~kanály a přenosovou rychlostí 250~kbit/s. Rychlost je oproti Wi-Fi
+nízká, pro hodnoty ze senzorů však zcela postačuje a umožňuje, aby
+zařízení většinu času spala a vydržela dlouho na baterii.
+
+\subsubsection{Topologie a role zařízení}
+
+Zigbee síť tvoří tři typy zařízení \cite{zigbeespec}:
+
+\begin{itemize}
+  \item \textbf{koordinátor} – v~síti je právě jeden; síť zakládá, volí kanál,
+        spravuje bezpečnostní klíče a povoluje připojování nových zařízení,
+  \item \textbf{router} – trvale napájené zařízení, které kromě vlastní funkce
+        přeposílá zprávy ostatních a rozšiřuje tak dosah sítě,
+  \item \textbf{koncové zařízení} (\foreignlanguage{english}{end device}) –
+        typicky bateriový senzor, komunikuje jen se svým rodičovským uzlem
+        a mezi přenosy spí.
+\end{itemize}
+
+Díky routerům vzniká síť typu \foreignlanguage{english}{mesh}, v~níž může
+zpráva k~cíli putovat přes více uzlů a při výpadku jednoho z~nich si najít
+jinou cestu. Nové zařízení se může připojit jen tehdy, když koordinátor
+dočasně povolí připojování (\foreignlanguage{english}{permit join}); tato
+doba je omezena na nejvýše 254~sekund \cite{zigbeespec}.
+
+\subsubsection{Zigbee Cluster Library}
+
+Aby si rozuměla zařízení různých výrobců, definuje Zigbee aplikační vrstvu
+v~knihovně ZCL (Zigbee Cluster Library). Funkce zařízení jsou rozděleny do
+tzv. clusterů, z~nichž každý obsahuje sadu atributů a příkazů. Například
+cluster \texttt{0x0402} popisuje měření teploty, \texttt{0x0405} relativní
+vlhkost a \texttt{0x0000} (Basic) základní údaje o~zařízení včetně výrobce
+a modelu. Senzor může hodnoty atributů koordinátoru hlásit sám
+(\foreignlanguage{english}{attribute reporting}), a to periodicky nebo při
+změně \cite{zcl}. Díky tomu může vlastní senzor postavený na ESP32 posílat
+data stejným způsobem jako komerční čidla.
+
+\subsection{Protokol HTTP}\label{sec:http}
+
+Komunikace mezi uživatelským rozhraním a centrální jednotkou chytré
+domácnosti obvykle probíhá podle modelu klient–server. Klient (webový
+prohlížeč nebo mobilní aplikace) pošle požadavek, server jej zpracuje
+a vrátí odpověď. Pro tento účel se nejčastěji používá protokol HTTP.
+
+Každý požadavek obsahuje metodu, cestu ke zdroji (URL), hlavičky a případně
+tělo. Odpověď nese třímístný stavový kód, hlavičky a tělo. Stavové kódy jsou
+rozděleny do tříd: 2xx značí úspěch, 3xx přesměrování, 4xx chybu na straně
+klienta (např. 401 – chybějící autentizace, 404 – neexistující zdroj) a 5xx
+chybu serveru \cite{rfc9110}.
+
+Pro ovládání zařízení a čtení dat jsou nejdůležitější tyto metody:
+
+\begin{itemize}
+  \item \textbf{GET} – čtení zdroje, např. aktuální teploty v~místnosti.
+        Metoda je bezpečná, tedy nemá měnit stav serveru, a idempotentní.
+  \item \textbf{POST} – odeslání dat, která na serveru něco vyvolají, např.
+        zahájení párování nového senzoru nebo sepnutí relé.
+  \item \textbf{PUT} a \textbf{DELETE} – nahrazení, resp. odstranění zdroje;
+        obě jsou idempotentní, opakované provedení má stejný účinek jako
+        jedno \cite{rfc9110}.
+\end{itemize}
+
+Podstatnou vlastností HTTP je bezstavovost: každý požadavek musí nést
+všechny informace potřebné k~jeho zpracování a server si mezi požadavky
+nepamatuje kontext. To zjednodušuje implementaci serveru a zvyšuje odolnost
+vůči výpadkům spojení. Protože HTTP podporuje prakticky každá platforma,
+lze k~systému přistupovat z~libovolného zařízení s~prohlížečem nebo
+z~mobilní aplikace.
+
+% NOVÉ – ve vzorové práci chybí; backend HomeOS je REST API.
+\subsection{Architektura REST a formát JSON}\label{sec:rest}
+
+REST (Representational State Transfer) je forma komunikace mezi frontendem a backendem. Systém
+odpovídající stylu REST splňuje několik omezení: odděluje klienta od
+serveru, komunikace je bezstavová, odpovědi lze ukládat do mezipaměti
+a rozhraní je jednotné – každý zdroj má vlastní identifikátor (URL)
+a pracuje se s~ním pomocí standardních metod HTTP. Webové API postavené na
+těchto principech se označuje jako REST API. Typicky zpřístupňuje zdroje
+jako \texttt{/api/devices} (seznam zařízení) nebo
+\texttt{/api/devices/\{název\}/readings} (měření daného zařízení).
+
+Data se v~REST API nejčastěji přenášejí ve formátu JSON (JavaScript Object
+Notation). Jde o~textový formát pro zápis objektů, polí, řetězců, čísel
+a logických hodnot, který je snadno čitelný pro člověka a lze jej
+zpracovat v~prakticky každém programovacím jazyce \cite{rfc8259}.
+
+\section{Softwarové technologie}\label{kap:software}
+
+\subsection{Webový framework}\label{sec:framework}
+
+Webový framework je soubor knihoven, nástrojů a konvencí, který usnadňuje
+tvorbu webových aplikací a API. Vývojář díky němu nemusí znovu řešit
+opakující se úlohy, jako je zpracování HTTP požadavků, směrování
+(\foreignlanguage{english}{routing}) URL adres na obslužné funkce,
+převod dat do formátu JSON nebo HTML, práce s~databází, autentizace
+uživatelů či ukládání do mezipaměti \cite{mdnframeworks}. Frameworky se
+liší mírou toho, co předepisují: tzv. mikroframeworky poskytují jen jádro
+a zbytek nechávají na vývojáři, zatímco plnohodnotné frameworky obsahují
+hotová řešení pro většinu běžných úloh, ale vyžadují dodržování své
+struktury.
+
+\subsection{Flask}\label{sec:flask}
+
+Flask je populární mikro-framework pro vývoj webových aplikací v jazyce Python, který sází na 
+jednoduchost a flexibilitu. Na rozdíl od robustnějších nástrojů (jako je Django) nenutí vývojáře používat 
+konkrétní strukturu složek nebo konkrétní databáze, což z něj dělá ideální volbu pro menší projekty, 
+mikroslužby nebo rychlé prototypování. Flask poskytuje pouze nezbytné jádro pro směrování (routing) 
+a zpracování HTTP požadavků, zatímco vše ostatní – od autentizace až po práci s databázemi – lze 
+snadno přidat pomocí široké škály rozšíření. Díky své „minimalistické“ povaze a snadné čitelnosti kódu 
+je Flask nesmírně oblíbený mezi začátečníky, kteří se chtějí rychle naučit základy webového vývoje, i 
+mezi profesionály, kteří vyžadují plnou kontrolu nad každou komponentou své aplikace. 
+
+\subsection{Databáze SQLite}\label{sec:sqlite}
+
+SQLite je relační databázový systém v~podobě knihovny, kterou si aplikace
+vloží do svého procesu. Na rozdíl od systémů typu klient–server (např.
+PostgreSQL nebo MySQL) nevyžaduje samostatný databázový server ani
+konfiguraci. Celá databáze je uložena v~jediném souboru a transakce
+splňují vlastnosti ACID \cite{sqlite,sqlitewhen}. Knihovna je volně
+dostupná jako public domain a Python ji obsahuje ve standardní knihovně
+(modul \texttt{sqlite3}).
+
+\subsection{React Native a Expo}\label{sec:reactnative}
+
+React Native je open-source framework společnosti Meta pro tvorbu mobilních
+aplikací v~jazyce JavaScript nebo TypeScript s~knihovnou React. Na rozdíl
+od hybridních řešení, která zobrazují webovou stránku, vykresluje React
+Native skutečné nativní prvky uživatelského rozhraní systému Android
+a iOS. Uživatelské rozhraní se skládá z~komponent, které popisují, jak
+má obrazovka vypadat pro daný stav aplikace \cite{reactnative}. Pomocí
+knihovny React Native for Web lze stejný kód spustit i~ve webovém
+prohlížeči.
+
+Expo je sada nástrojů a knihoven nad React Native, která zjednodušuje
+vývoj, sestavení a distribuci aplikací. Nabízí hotové moduly pro přístup
+k~funkcím zařízení a nástroj Expo Router, který odvozuje navigaci
+z~adresářové struktury projektu: každý soubor ve složce \texttt{app}
+odpovídá jedné obrazovce \cite{expo,exporouter}. Jeden zdrojový kód tak
+může sloužit jako aplikace pro Android, iOS i~web, což je pro rozhraní
+chytré domácnosti výhodné.
+
+% =====================================================================
+%                          PRAKTICKÁ ČÁST
+% =====================================================================
+\chapter{Praktická část}\label{kap:prakticka}
+
+\section{Návrh systému}\label{kap:navrh}
+TODO: požadavky na systém, rozvaha a výběr hardwaru a softwaru
+(srovnání frameworků, SBC), blokové schéma
+(ESP32 $\rightarrow$ Zigbee $\rightarrow$ Raspberry Pi $\rightarrow$ SQLite
+$\rightarrow$ REST API $\rightarrow$ aplikace).
+
+\subsection{Architektura}
+TODO
+
+\subsection{Datový model}
+TODO: tabulky \texttt{devices}, \texttt{dev\_<název>}, \texttt{stats}.
+
+\section{Realizace}\label{kap:realizace}
+
+\subsection{Senzorové uzly ESP32}
+TODO: firmware, čidlo AM2320, Zigbee End Device, párování.
+
+\subsection{Zigbee koordinátor}
+TODO: zigpy/bellows, automatická registrace zařízení, ukládání měření.
+
+\subsection{Sběr dat z fotovoltaiky}
+TODO: modul solarAPI, periodické stahování.
+
+\subsection{Backend a REST API}
+TODO: Flask, endpointy, API klíč, CORS.
+
+\subsection{OLED displej}
+TODO
+
+\subsection{Uživatelská aplikace}
+TODO: Expo aplikace, dashboard, widgety, grafy, nastavení.
+
+\section{Testování}\label{kap:testovani}
+TODO
+
+\chapter*{Závěr}
+\addcontentsline{toc}{chapter}{Závěr}
+TODO
+
+\printbibliography[heading=bibintoc,title={Použitá literatura}]
+
+\end{document}
