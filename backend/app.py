@@ -23,7 +23,10 @@ Vse krome /api/health chce hlavicku  X-API-Key: <klic>
 
 import logging
 import os
+import platform
 import secrets
+import socket
+import time
 from functools import wraps
 
 from dotenv import load_dotenv
@@ -34,6 +37,8 @@ from backend.zigbee.ZigbeeThread import ZigbeeThread
 from backend.zigbee.zigbee_service import MAX_PAIRING_S
 
 load_dotenv()
+
+STARTED_AT = time.time()
 
 API_KEY = os.environ.get("HOMEOS_API_KEY")
 if not API_KEY:
@@ -151,6 +156,41 @@ def device_history(name):
         return jsonify(error="points musi byt 2-2000"), 400
     return jsonify(db().history(table, request.args["column"], request.args.get("since") or None, points))
 
+
+def _os_name() -> str:
+    try:
+        with open("/etc/os-release") as f:
+            for line in f:
+                if line.startswith("PRETTY_NAME="):
+                    return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return f"{platform.system()} {platform.release()}"
+
+
+def _uptime_s() -> float | None:
+    try:
+        with open("/proc/uptime") as f:
+            return float(f.read().split()[0])
+    except OSError:
+        return None
+
+@app.get("/api/system")
+@require_key
+def system():
+    return jsonify(
+        hostname=socket.gethostname(),
+        os=_os_name(),
+        kernel=platform.release(),
+        arch=platform.machine(),
+        python=platform.python_version(),
+        python_impl=platform.python_implementation(),
+        uptime_s=_uptime_s(),
+        api_uptime_s=round(time.time() - STARTED_AT),
+        zigbee_online=zigbee.service is not None,
+        device_count=len(db().devices()),
+        db_path="/root/HomeOS-storage/export.db",
+    )
 
 # --------------------------------------------------------------------------
 # Parovani
